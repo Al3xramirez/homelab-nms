@@ -5,7 +5,7 @@ This is a personal homelab focused on networking, Linux server administration, n
 
 ## Project Status
 
-**Phase 1: Physical network operational.** The managed switch, Windows workstation, and Debian server have been configured and tested. Development of the monitoring application has not started.
+**Application Phase 1: Backend foundation and ICMP implemented.** The managed switch, Windows workstation, and Debian server were already configured and tested. The repository now includes a validated device inventory and a one-shot Windows ICMP collector. Scheduling, the REST API, persistence, and the dashboard remain future phases.
 
 ## Network Topology
 <img width="1000" height="500" alt="Homelab Network Topology Infographic" src="https://github.com/user-attachments/assets/51d59998-5f71-4b0e-b7c0-3c35c58948d8" />
@@ -76,15 +76,74 @@ The dashboard will essentially be a NMS, hosted locally on my windows PC for now
 
 The TL-SG108E does not provide standard SNMP monitoring, soooo will have to find a way to implement this to the dashboard using a variety of tools i could probably find.
 
-## Planned Repository Structure
+## Current and Planned Repository Structure
 
 ```text
 homelab-nms/
 ├── README.md
 ├── docs/                 # Network diagrams, inventory and troubleshooting
-├── backend/              # Python collectors and FastAPI (planned)
+├── config/               # Sanitized example and ignored local device inventory
+├── backend/              # Python configuration, models, collectors, CLI and tests
 ├── frontend/             # React dashboard (planned)
 ├── scripts/              # Deployment and automation (planned)
 └── .gitignore
 ```
+
+## Phase 1 Backend Foundation
+
+Phase 1 deliberately performs one collection run from the command line. It does not start a web server or a background scheduler yet. Each result is a JSON object with a UTC attempt time, target, status, and measured latency when an actual echo reply was observed from that target.
+
+### Prerequisites and setup (Windows PowerShell)
+
+- Python 3.10 or newer
+- Windows `ping.exe` (included with Windows)
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r backend\requirements.txt
+Copy-Item config\devices.example.yaml config\devices.yaml
+```
+
+Review `config\devices.yaml` before running. It is ignored by Git because runtime addresses may change and later phases may add private settings.
+
+Run one ping attempt for every device with the `icmp` collector enabled:
+
+```powershell
+python -m backend.smoke_test
+```
+
+To use the sanitized example without creating a local copy, or to temporarily change the timeout:
+
+```powershell
+python -m backend.smoke_test --config config\devices.example.yaml --timeout-ms 1500
+```
+
+The statuses have intentionally narrow meanings:
+
+- `reachable`: a reply line from the exact configured IPv4 address included latency and TTL data.
+- `unreachable`: no valid target echo reply was observed before `ping.exe` completed. This does not prove the device is powered off; ICMP may be filtered.
+- `unknown`: the collector itself could not make a reliable observation, for example because `ping.exe` was unavailable or failed to exit.
+
+Run the mocked unit tests (they do not contact the LAN):
+
+```powershell
+python -m pytest backend\tests
+```
+
+### Phase 1 files and decisions
+
+| Path | Purpose |
+|---|---|
+| `config/devices.example.yaml` | Sanitized inventory for the four infrastructure devices and the configurable ICMP timeout. |
+| `backend/models.py` | Small immutable models for devices, configuration, status, and normalized ICMP results. |
+| `backend/config.py` | YAML loading and startup validation for required fields, IPv4 addresses, timeouts, collectors, and duplicate identities. |
+| `backend/collectors/icmp.py` | Bounded `ping.exe` invocation and conservative reply parsing. It checks the reply source instead of trusting exit code or packet-loss summaries. |
+| `backend/smoke_test.py` | One-shot command-line runner that prints machine-readable JSON and continues across unreachable devices. |
+| `backend/tests/` | Mocked success, timeout, misleading destination-unreachable, process failure, and invalid-configuration coverage. |
+| `backend/requirements.txt` | Phase 1 runtime and test dependencies. FastAPI is deferred until the REST API phase. |
+
+Stable device IDs are separate from addresses so later history can continue to identify the same equipment if an address changes. The collector uses an argument list with `shell=False`, the Windows per-reply timeout, and a separate process deadline. A successful `ping.exe` exit code alone is never considered proof of target reachability because Windows can report a local destination-unreachable response as a received packet.
+
+Current limitations: collection is manual and Windows-only, values are not cached or stored, and ICMP says nothing about service health. Those are deliberate Phase 1 boundaries.
 

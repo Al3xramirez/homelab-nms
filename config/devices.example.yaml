@@ -1,0 +1,35 @@
+# Copy this file to devices.yaml for local use. devices.yaml is intentionally
+# ignored by Git so addresses and future credentials/settings can remain local.
+collection:
+  icmp:
+    timeout_ms: 1000
+
+devices:
+  - id: RTR-01
+    label: NETGEAR R6260 router
+    ipv4: 192.168.1.1
+    device_type: router
+    enabled_collectors:
+      - icmp
+
+  - id: SW-01
+    label: TP-Link TL-SG108E switch
+    ipv4: 192.168.1.240
+    device_type: switch
+    enabled_collectors:
+      - icmp
+
+  - id: PC-01
+    label: Windows NMS host
+    ipv4: 192.168.1.241
+    device_type: windows_host
+    enabled_collectors:
+      - icmp
+
+  - id: NAS-01
+    label: Debian storage host
+    ipv4: 192.168.1.242
+    device_type: linux_host
+    enabled_collectors:
+      - icmp
+
