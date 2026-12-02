@@ -1,8 +1,18 @@
-# Copy this file to devices.yaml for local use. devices.yaml is intentionally
-# ignored by Git so addresses and future credentials/settings can remain local.
 collection:
   icmp:
     timeout_ms: 1000
+    interval_seconds: 10
+  local_system:
+    interval_seconds: 30
+  ssh:
+    interval_seconds: 30
+    timeout_seconds: 5
+  # Enable in devices.yaml with your authorized LAN and Windows interface IPv4.
+  # arp:
+  #   network: 192.168.1.0/24
+  #   interface_ipv4: 192.168.1.241
+  #   interval_seconds: 300
+  #   timeout_seconds: 5
 
 devices:
   - id: RTR-01
@@ -25,6 +35,7 @@ devices:
     device_type: windows_host
     enabled_collectors:
       - icmp
+      - local_system
 
   - id: NAS-01
     label: Debian storage host
@@ -32,4 +43,10 @@ devices:
     device_type: linux_host
     enabled_collectors:
       - icmp
+      # - ssh  # Enable in devices.yaml after setting the SSH username below.
+    # ssh:
+    #   username: your-debian-user
+    #   port: 22
+    #   key_file: ~/.ssh/id_ed25519
+    #   known_hosts_file: ~/.ssh/known_hosts
 
